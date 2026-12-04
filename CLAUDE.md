@@ -11,7 +11,7 @@ Le propriétaire parle français, est dans l'informatique, et teste surtout sur 
 | Front | React 18 + Vite + Tailwind + Framer Motion |
 | Base de données | Supabase (table `"Scarves"`, extension pgvector) |
 | Photos | Cloudinary (cloud `dxwjoflqn`, preset `fcsm_unsigned`) |
-| Détourage | `@imgly/background-removal`, dans le navigateur (sans clé ni quota ; remove.bg a arrêté son API) |
+| Détourage | Cloudinary `e_background_removal` (photo brute dans `fcsm-originaux`, PNG détouré ré-enregistré ; remove.bg a arrêté son API) |
 | Détection de doublons | Voyage AI `voyage-multimodal-3` → embeddings 1024 dimensions |
 | Proxy API | Cloudflare Worker `fcsm-ai-proxy` |
 | Déploiement | Vercel, automatique à chaque push sur GitHub |

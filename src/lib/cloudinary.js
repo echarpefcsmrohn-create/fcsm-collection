@@ -16,11 +16,11 @@ export function compressImage(dataUrl, maxW = 800) {
   })
 }
 
-export async function uploadToCloudinary(file) {
+export async function uploadToCloudinary(file, folder = 'fcsm-collection') {
   const form = new FormData()
   form.append('file', file)
   form.append('upload_preset', UPLOAD_PRESET)
-  form.append('folder', 'fcsm-collection')
+  form.append('folder', folder)
   const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
     method: 'POST', body: form
   })
@@ -29,21 +29,22 @@ export async function uploadToCloudinary(file) {
   return data.secure_url
 }
 
-// Détourage dans le navigateur : pas de clé ni de quota. Le modèle (~40 Mo) est
-// téléchargé à la 1re utilisation puis mis en cache, et le module n'est chargé qu'à la demande.
+// Détourage par Cloudinary (e_background_removal) : la photo brute est envoyée dans un dossier à part,
+// Cloudinary calcule le détourage (réponse 423 tant que ce n'est pas prêt), puis on récupère le PNG.
+// L'app l'enregistre ensuite comme avant : vignettes, cldUrl et empreintes visuelles ne changent pas.
 export async function removeBackground(file, onStatus) {
   const notify = (msg) => { if (onStatus) onStatus(msg) }
-  notify('🪄 Préparation du détourage...')
-  const { removeBackground: detourer } = await import('@imgly/background-removal')
-  const blob = await detourer(file, {
-    model: 'isnet_fp16', // le plus précis (~80 Mo) ; la version quint8 laissait des taches dans le fond
-    output: { format: 'image/png' },
-    progress: (key, current, total) => {
-      if (key.startsWith('fetch') && total) notify(`🪄 Téléchargement du modèle ${Math.round((current / total) * 100)} %`)
-      else if (key.startsWith('compute')) notify('🪄 Détourage en cours...')
-    },
-  })
-  return new File([blob], 'photo_nobg.png', { type: 'image/png' })
+  notify('🪄 Envoi de la photo...')
+  const brute = await uploadToCloudinary(file, 'fcsm-originaux')
+  const url = brute.replace('/upload/', '/upload/e_background_removal/f_png/')
+  notify('🪄 Détourage en cours...')
+  for (let essai = 0; essai < 30; essai++) {
+    const r = await fetch(url)
+    if (r.ok) return new File([await r.blob()], 'photo_nobg.png', { type: 'image/png' })
+    if (r.status !== 423) throw new Error(`Détourage impossible (erreur ${r.status})`)
+    await new Promise(ok => setTimeout(ok, 2000))
+  }
+  throw new Error('Détourage trop long')
 }
 
 /**
