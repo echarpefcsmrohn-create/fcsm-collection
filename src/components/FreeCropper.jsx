@@ -39,8 +39,10 @@ export default function FreeCropper({ imageSrc, onDone, onCancel }) {
     const canvas = document.createElement('canvas')
     const cropWidthPx = completedCrop.width * scaleX
     const cropHeightPx = completedCrop.height * scaleY
-    canvas.width = cropWidthPx
-    canvas.height = cropHeightPx
+    // Plafond à 2500 px : Safari iOS refuse les canvas trop grands (photos iPhone jusqu'à 48 Mpx)
+    const echelle = Math.min(1, 2500 / Math.max(cropWidthPx, cropHeightPx))
+    canvas.width = Math.round(cropWidthPx * echelle)
+    canvas.height = Math.round(cropHeightPx * echelle)
 
     const ctx = canvas.getContext('2d')
     ctx.drawImage(
@@ -50,8 +52,8 @@ export default function FreeCropper({ imageSrc, onDone, onCancel }) {
       cropWidthPx,
       cropHeightPx,
       0, 0,
-      cropWidthPx,
-      cropHeightPx
+      canvas.width,
+      canvas.height
     )
 
     return new Promise((resolve) => {

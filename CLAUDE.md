@@ -115,7 +115,7 @@ Les noms de colonnes ont une casse précise : `"Scarves"` et `Name` commencent p
 
 ## Décisions déjà prises (ne pas remettre en cause sans demander)
 
-- Le recadrage a été supprimé de l'ajout. Il existe seulement dans VerifyPage, en mode libre (sans ratio imposé).
+- Recadrage libre (`FreeCropper`, sans ratio imposé) : dans VerifyPage, et à l'ajout depuis la v1.169, juste après la photo et avant le détourage (pour isoler l'écharpe : Cloudinary garde tout ce qui est au premier plan).
 - La détection de doublons se fait par l'image (embeddings), plus par comparaison de texte.
 - Les embeddings visuels confondent facilement deux écharpes proches (même style bleu et jaune, texte brodé fin). Une écharpe pliée ou froissée peut ne pas être retrouvée. C'est une limite de la méthode, pas un bug.
 - La roue de fortune remplace l'ancien bandeau défilant, qui désynchronisait la flèche et le gagnant.

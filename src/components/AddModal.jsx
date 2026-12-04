@@ -4,6 +4,7 @@ import { useCollection } from '../context/CollectionContext'
 import { ERAS } from '../lib/eras'
 import EraLogo from './EraLogo'
 import { uploadToCloudinary, removeBackground, compressImage } from '../lib/cloudinary'
+import FreeCropper from './FreeCropper'
 import { getImageEmbedding, findSimilarScarves } from '../lib/embeddings'
 import { playAdd, vibrate } from '../lib/sounds'
 import confetti from 'canvas-confetti'
@@ -24,6 +25,8 @@ export default function AddModal({ open, onClose }) {
   const [price, setPrice] = useState('')
   const [preview, setPreview] = useState(null)
   const [processedFile, setProcessedFile] = useState(null)
+  // Photo brute en attente de cadrage : on isole l'écharpe avant le détourage Cloudinary
+  const [aCadrer, setACadrer] = useState(null)
   const [step, setStep] = useState('')
   const [processing, setProcessing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -226,9 +229,9 @@ export default function AddModal({ open, onClose }) {
                   </button>
                 </div>
                 <input ref={fileRef} type="file" accept="image/*" className="hidden"
-                  onChange={e => { handleFile(e.target.files[0]); e.target.value='' }} />
+                  onChange={e => { const f = e.target.files[0]; if (f) setACadrer(URL.createObjectURL(f)); e.target.value='' }} />
                 <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden"
-                  onChange={e => { handleFile(e.target.files[0]); e.target.value='' }} />
+                  onChange={e => { const f = e.target.files[0]; if (f) setACadrer(URL.createObjectURL(f)); e.target.value='' }} />
 
                 {/* Doublon check */}
                 {checkingDoublon && (
@@ -310,6 +313,11 @@ export default function AddModal({ open, onClose }) {
             </div>
           </motion.div>
         </div>
+      )}
+      {open && aCadrer && (
+        <FreeCropper key="cadrage" imageSrc={aCadrer}
+          onDone={(file) => { URL.revokeObjectURL(aCadrer); setACadrer(null); handleFile(file) }}
+          onCancel={() => { URL.revokeObjectURL(aCadrer); setACadrer(null) }} />
       )}
     </AnimatePresence>
   )
