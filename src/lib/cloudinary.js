@@ -1,47 +1,6 @@
 const CLOUD_NAME = 'dxwjoflqn'
 const UPLOAD_PRESET = 'fcsm_unsigned'
 
-// Rotation automatique des clés remove.bg
-const REMOVEBG_KEYS = [
-  'uEBwdspEM8HYZhCcDPe63Yef',
-  'gr7tMvLtzP1WnttL1ZjrMJZG',
-  '84R1t6YDH6vzw4SWSCTcUWRa',
-]
-
-const REMOVEBG_KEY_INDEX = 'fcsm_removebg_key_index'
-
-function getCurrentKeyIndex() {
-  return parseInt(localStorage.getItem(REMOVEBG_KEY_INDEX) || '0')
-}
-
-function nextKey() {
-  const next = (getCurrentKeyIndex() + 1) % REMOVEBG_KEYS.length
-  localStorage.setItem(REMOVEBG_KEY_INDEX, String(next))
-  return REMOVEBG_KEYS[next]
-}
-
-
-function getCurrentKey() {
-  return REMOVEBG_KEYS[getCurrentKeyIndex()]
-}
-
-export async function getRemoveBgCredits() {
-  // Vérifie les crédits de toutes les clés en parallèle
-  const results = await Promise.all(REMOVEBG_KEYS.map(async (key, i) => {
-    try {
-      const r = await fetch('https://api.remove.bg/v1.0/account', {
-        headers: { 'X-Api-Key': key }
-      })
-      if (!r.ok) return { key: i + 1, credits: 0, error: r.status }
-      const data = await r.json()
-      return { key: i + 1, credits: data.data?.attributes?.api?.free_calls ?? 0, total: 50 }
-    } catch(e) {
-      return { key: i + 1, credits: 0, error: 'network' }
-    }
-  }))
-  return results
-}
-
 export function compressImage(dataUrl, maxW = 800) {
   return new Promise(resolve => {
     const img = new Image()
@@ -70,42 +29,21 @@ export async function uploadToCloudinary(file) {
   return data.secure_url
 }
 
+// Détourage dans le navigateur : pas de clé ni de quota. Le modèle (~40 Mo) est
+// téléchargé à la 1re utilisation puis mis en cache, et le module n'est chargé qu'à la demande.
 export async function removeBackground(file, onStatus) {
   const notify = (msg) => { if (onStatus) onStatus(msg) }
-
-  for (let attempt = 0; attempt < REMOVEBG_KEYS.length; attempt++) {
-    const keyIndex = getCurrentKeyIndex()
-    const key = getCurrentKey()
-    notify(`🪄 Détourage en cours (${attempt+1}/${REMOVEBG_KEYS.length})...`)
-
-    const formData = new FormData()
-    formData.append('image_file', file)
-    formData.append('size', 'auto')
-
-    const r = await fetch('https://api.remove.bg/v1.0/removebg', {
-      method: 'POST',
-      headers: { 'X-Api-Key': key },
-      body: formData
-    })
-
-    if (r.ok) {
-      const blob = await r.blob()
-      return new File([blob], 'photo_nobg.png', { type: 'image/png' })
-    }
-
-    let errorBody = ''
-    try { errorBody = await r.text() } catch(e) {}
-
-    if (r.status === 402 || r.status === 403) {
-      notify(`⚠️ Clé ${keyIndex+1} épuisée, passage à la suivante...`)
-      nextKey()
-      continue
-    }
-
-    throw new Error(`Erreur ${r.status}`)
-  }
-
-  throw new Error('Tous les crédits remove.bg sont épuisés')
+  notify('🪄 Préparation du détourage...')
+  const { removeBackground: detourer } = await import('@imgly/background-removal')
+  const blob = await detourer(file, {
+    model: 'isnet_fp16', // le plus précis (~80 Mo) ; la version quint8 laissait des taches dans le fond
+    output: { format: 'image/png' },
+    progress: (key, current, total) => {
+      if (key.startsWith('fetch') && total) notify(`🪄 Téléchargement du modèle ${Math.round((current / total) * 100)} %`)
+      else if (key.startsWith('compute')) notify('🪄 Détourage en cours...')
+    },
+  })
+  return new File([blob], 'photo_nobg.png', { type: 'image/png' })
 }
 
 /**

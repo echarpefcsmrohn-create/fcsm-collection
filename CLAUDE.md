@@ -11,7 +11,7 @@ Le propriétaire parle français, est dans l'informatique, et teste surtout sur 
 | Front | React 18 + Vite + Tailwind + Framer Motion |
 | Base de données | Supabase (table `"Scarves"`, extension pgvector) |
 | Photos | Cloudinary (cloud `dxwjoflqn`, preset `fcsm_unsigned`) |
-| Détourage | remove.bg (3 clés en rotation, 50 appels gratuits chacune) |
+| Détourage | `@imgly/background-removal`, dans le navigateur (sans clé ni quota ; remove.bg a arrêté son API) |
 | Détection de doublons | Voyage AI `voyage-multimodal-3` → embeddings 1024 dimensions |
 | Proxy API | Cloudflare Worker `fcsm-ai-proxy` |
 | Déploiement | Vercel, automatique à chaque push sur GitHub |
@@ -30,7 +30,6 @@ Repo : `echarpefcsmrohn-create/fcsm-collection`
 - **SQL Supabase** : colonnes, index, fonction RPC `match_scarves`. Si une modif de schéma est nécessaire, écris le SQL dans un fichier et demande au propriétaire de l'exécuter.
 - **Worker Cloudflare** : route `/` → API Anthropic, route `/embed` → Voyage. Secrets : `VOYAGE_API_KEY`, `SUPABASE_KEY`.
 - Ne jamais écrire de clé API dans un fichier ou un message.
-- Les clés remove.bg sont en dur dans `src/lib/cloudinary.js` : ne pas les copier ailleurs ni les afficher.
 
 ## Règles à ne jamais casser
 
@@ -91,7 +90,7 @@ Les noms de colonnes ont une casse précise : `"Scarves"` et `Name` commencent p
 ## Pages et composants principaux
 
 - `HomePage`, `CollectionPage`, `VerifyPage`, `StatsPage`, `DailyPage` : navigation par `BottomNav`, pas de routeur.
-- `AddModal` : ajout d'une écharpe (photo → détourage remove.bg → comparaison visuelle → suggestion nom/ère par l'IA → sauvegarde).
+- `AddModal` : ajout d'une écharpe (photo → détourage local → comparaison visuelle → suggestion nom/ère par l'IA → sauvegarde).
 - `ScarfDetail` : consultation et édition, rotation, retraitement de la photo.
 - `VerifyPage` : mode « par ère » et mode « par image » avec recadrage libre (`FreeCropper`).
 - `DailyPage` : roue de fortune 2D dessinée en canvas. Les numéros sur la roue sont ceux de `getNumberMap`. La collection est lue depuis le contexte, donc une nouvelle écharpe ajoute un segment automatiquement.
