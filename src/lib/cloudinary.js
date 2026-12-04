@@ -29,19 +29,34 @@ export async function uploadToCloudinary(file, folder = 'fcsm-collection') {
   return data.secure_url
 }
 
+// Cloudinary refuse toute transformation au-delà de 25 Mpx, or un iPhone fait jusqu'à 48 Mpx :
+// on ramène le grand côté à 2500 px (~5 Mpx) avant l'envoi, ce qui allège aussi l'upload en 4G.
+async function reduire(file, max = 2500) {
+  const image = await createImageBitmap(file).catch(() => null)
+  if (!image) return file // format illisible par le navigateur : on envoie tel quel
+  const echelle = Math.min(1, max / Math.max(image.width, image.height))
+  if (echelle === 1) return file
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(image.width * echelle)
+  canvas.height = Math.round(image.height * echelle)
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+  const blob = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', 0.92))
+  return blob ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file
+}
+
 // Détourage par Cloudinary (e_background_removal) : la photo brute est envoyée dans un dossier à part,
 // Cloudinary calcule le détourage (réponse 423 tant que ce n'est pas prêt), puis on récupère le PNG.
 // L'app l'enregistre ensuite comme avant : vignettes, cldUrl et empreintes visuelles ne changent pas.
 export async function removeBackground(file, onStatus) {
   const notify = (msg) => { if (onStatus) onStatus(msg) }
   notify('🪄 Envoi de la photo...')
-  const brute = await uploadToCloudinary(file, 'fcsm-originaux')
+  const brute = await uploadToCloudinary(await reduire(file), 'fcsm-originaux')
   const url = brute.replace('/upload/', '/upload/e_background_removal/f_png/')
   notify('🪄 Détourage en cours...')
   for (let essai = 0; essai < 30; essai++) {
     const r = await fetch(url)
     if (r.ok) return new File([await r.blob()], 'photo_nobg.png', { type: 'image/png' })
-    if (r.status !== 423) throw new Error(`Détourage impossible (erreur ${r.status})`)
+    if (r.status !== 423) throw new Error(`Détourage impossible (${r.headers.get('X-Cld-Error') || 'erreur ' + r.status})`)
     await new Promise(ok => setTimeout(ok, 2000))
   }
   throw new Error('Détourage trop long')
